@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import pool from './db.js';
 import { issueTokens, requireAuth, refreshTokens, logout, optionalAuth } from './auth.js';
+import { initDb } from './init-db.js';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1761,6 +1762,18 @@ app.get('/lang/:locale', (req, res) => {
 
 /* ------------------------------ Start ----------------------------- */
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
-});
+
+// Initialise the database schema on every startup (CREATE TABLE IF NOT EXISTS
+// is idempotent, so this is safe to run against an already-provisioned DB).
+async function startServer() {
+  try {
+    await initDb(pool);
+  } catch (err) {
+    console.warn('⚠️  DB schema init failed — server will start anyway:', err.message);
+  }
+  app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+  });
+}
+
+startServer();
